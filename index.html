@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Restaurant Ordering</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #ffffff;
+            color: #1a1a1a;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .page {
+            display: none;
+            animation: fadeIn 0.4s ease-in;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* QR Scan Animation Styles */
+        .qr-scan-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 80vh;
+            text-align: center;
+        }
+
+        .qr-box {
+            width: 200px;
+            height: 200px;
+            border: 3px solid #1a1a1a;
+            border-radius: 12px;
+            position: relative;
+            margin-bottom: 40px;
+            animation: qrPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes qrPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .qr-corner {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #1a1a1a;
+        }
+
+        .qr-corner.top-left {
+            top: -3px;
+            left: -3px;
+            border-right: none;
+            border-bottom: none;
+        }
+
+        .qr-corner.top-right {
+            top: -3px;
+            right: -3px;
+            border-left: none;
+            border-bottom: none;
+        }
+
+        .qr-corner.bottom-left {
+            bottom: -3px;
+            left: -3px;
+            border-right: none;
+            border-top: none;
+        }
+
+        .qr-corner.bottom-right {
+            bottom: -3px;
+            right: -3px;
+            border-left: none;
+            border-top: none;
+        }
+
+        .qr-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 8px;
+            padding: 20px;
+            height: 100%;
+        }
+
+        .qr-dot {
+            background: #1a1a1a;
+            border-radius: 2px;
+            animation: qrFill 0.1s ease-in-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes qrFill {
+            to { opacity: 1; }
+        }
+
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #1a1a1a, transparent);
+            top: 0;
+            animation: scanMove 2s ease-in-out infinite;
+        }
+
+        @keyframes scanMove {
+            0%, 100% { top: 0; }
+            50% { top: calc(100% - 3px); }
+        }
+
+        .scan-text {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            animation: textFade 1.5s ease-in-out infinite;
+        }
+
+        @keyframes textFade {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .scan-instruction {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .demo-btn {
+            background: #1a1a1a;
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            animation: btnBounce 2s ease-in-out infinite;
+        }
+
+        @keyframes btnBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .demo-btn:hover {
+            background: #333;
+        }
+
+        .success-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.95);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        .success-overlay.active {
+            display: flex;
+        }
+
+        .success-content {
+            text-align: center;
+            animation: successPop 0.5s ease-out;
+        }
+
+        @keyframes successPop {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .success-checkmark {
+            width: 80px;
+            height: 80px;
+            border: 4px solid #4a9d5f;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            position: relative;
+            animation: checkmarkCircle 0.5s ease-out;
+        }
+
+        @keyframes checkmarkCircle {
+            0% { transform: scale(0); }
+            100% { transform: scale(1); }
+        }
+
+        .success-checkmark::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 40px;
+            border: 4px solid #4a9d5f;
+            border-top: none;
+            border-left: none;
+            top: 8px;
+            left: 24px;
+            transform: rotate(45deg);
+            animation: checkmarkDraw 0.3s ease-out 0.3s forwards;
+            opacity: 0;
+        }
+
+        @keyframes checkmarkDraw {
+            to { opacity: 1; }
+        }
+
+        .success-text {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .success-subtext {
+            font-size: 16px;
+            color: #666;
+        }
+
+        header {
+            text-align: center;
+            padding: 30px 0 20px;
+            border-bottom: 1px solid #e5e5e5;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        h2 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #2a2a2a;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .category {
+            margin-bottom: 35px;
+        }
+
+        .category-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #4a4a4a;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .menu-item {
+            background: #fafafa;
+            padding: 16px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+        }
+
+        .menu-item:hover {
+            background: #f0f0f0;
+        }
+
+        .item-info {
+            flex: 1;
+        }
+
+        .item-name {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .item-price {
+            font-size: 15px;
+            color: #666;
+        }
+
+        .add-btn {
+            background: #1a1a1a;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .add-btn:hover {
+            background: #333;
+        }
+
+        .add-btn.added {
+            background: #4a9d5f;
+        }
+
+        .cart-summary {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            border-top: 2px solid #e5e5e5;
+            padding: 16px 20px;
+            display: none;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+
+        .cart-summary.active {
+            display: block;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .cart-content {
+            max-width: 600px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .cart-info {
+            font-size: 15px;
+        }
+
+        .cart-count {
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+
+        .place-order-btn {
+            background: #1a1a1a;
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 6px;
+            font-size: 15px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .place-order-btn:hover {
+            background: #333;
+        }
+
+        .order-list {
+            background: #fafafa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+        }
+
+        .order-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        .order-item:last-child {
+            border-bottom: none;
+        }
+
+        .order-total {
+            font-weight: 600;
+            font-size: 18px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 2px solid #ddd;
+        }
+
+        .status-tracker {
+            margin: 30px 0;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            padding: 18px 0;
+            position: relative;
+            opacity: 0.3;
+            transition: all 0.4s;
+        }
+
+        .status-item.active {
+            opacity: 1;
+        }
+
+        .status-item.completed {
+            opacity: 0.6;
+        }
+
+        .status-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ccc;
+            margin-right: 16px;
+            transition: all 0.4s;
+        }
+
+        .status-item.active .status-dot {
+            background: #1a1a1a;
+            box-shadow: 0 0 0 4px rgba(26,26,26,0.1);
+        }
+
+        .status-item.completed .status-dot {
+            background: #4a9d5f;
+        }
+
+        .status-text {
+            font-size: 16px;
+        }
+
+        .status-time {
+            margin-left: auto;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 25px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #1a1a1a;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #333;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #1a1a1a;
+        }
+
+        .btn-secondary:hover {
+            background: #e5e5e5;
+        }
+
+        .footer-note {
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+            padding: 20px;
+            margin-top: 40px;
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .order-id {
+            text-align: center;
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .kitchen-header {
+            background: #1a1a1a;
+            color: white;
+            padding: 20px;
+            margin: -20px -20px 30px -20px;
+            border-radius: 0;
+        }
+
+        .kitchen-order {
+            background: #fff;
+            border: 2px solid #e5e5e5;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            transition: all 0.3s;
+        }
+
+        .kitchen-order:hover {
+            border-color: #ccc;
+        }
+
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        .order-number {
+            font-weight: 600;
+            font-size: 18px;
+        }
+
+        .order-time {
+            color: #666;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- QR Scan Landing Page -->
+        <div id="landing" class="page active">
+            <div class="qr-scan-container">
+                <div class="qr-box">
+                    <div class="qr-corner top-left"></div>
+                    <div class="qr-corner top-right"></div>
+                    <div class="qr-corner bottom-left"></div>
+                    <div class="qr-corner bottom-right"></div>
+                    <div class="scan-line"></div>
+                    <div class="qr-grid" id="qrGrid"></div>
+                </div>
+                
+                <div class="scan-text">Scanning QR Code...</div>
+                <div class="scan-instruction">Simulating customer scan for demo</div>
+                <button class="demo-btn" onclick="startScan()">Start Demo</button>
+            </div>
+            <div class="footer-note">
+                This is a prototype demo — data and orders are simulated for presentation purposes.
+            </div>
+        </div>
+
+        <!-- Success Overlay -->
+        <div class="success-overlay" id="successOverlay">
+            <div class="success-content">
+                <div class="success-checkmark"></div>
+                <div class="success-text">Connected!</div>
+                <div class="success-subtext">Opening menu...</div>
+            </div>
+        </div>
+
+        <!-- Menu Page -->
+        <div id="menu" class="page">
+            <header>
+                <h1>Menu</h1>
+                <p class="subtitle">Table 12</p>
+            </header>
+
+            <div class="category">
+                <div class="category-title">Biryani</div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Mutton Pulao</div>
+                        <div class="item-price">SAR 25</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Mutton Pulao', 25, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Mutton Biryani - Half</div>
+                        <div class="item-price">SAR 40</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Mutton Biryani - Half', 40, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Mutton Biryani - Full</div>
+                        <div class="item-price">SAR 75</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Mutton Biryani - Full', 75, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Chicken Biryani</div>
+                        <div class="item-price">SAR 13</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Chicken Biryani', 13, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Hyderabadi Biryani</div>
+                        <div class="item-price">SAR 13</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Hyderabadi Biryani', 13, this)">Add</button>
+                </div>
+            </div>
+
+            <div class="category">
+                <div class="category-title">BBQ & Grills</div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Chicken Tikka - Chest</div>
+                        <div class="item-price">SAR 20</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Chicken Tikka - Chest', 20, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Chicken Tikka Boti</div>
+                        <div class="item-price">SAR 20</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Chicken Tikka Boti', 20, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Chicken Malai Boti</div>
+                        <div class="item-price">SAR 20</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Chicken Malai Boti', 20, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Beef Kabab</div>
+                        <div class="item-price">SAR 20</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Beef Kabab', 20, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Fish Fry</div>
+                        <div class="item-price">SAR 20</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Fish Fry', 20, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Mutton Chops</div>
+                        <div class="item-price">SAR 40</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Mutton Chops', 40, this)">Add</button>
+                </div>
+            </div>
+
+            <div class="category">
+                <div class="category-title">Curries</div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Chicken Achari</div>
+                        <div class="item-price">SAR 13</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Chicken Achari', 13, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Chicken Karahi</div>
+                        <div class="item-price">SAR 13</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Chicken Karahi', 13, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Chicken Korma</div>
+                        <div class="item-price">SAR 13</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Chicken Korma', 13, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Butter Chicken</div>
+                        <div class="item-price">SAR 13</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Butter Chicken', 13, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Mutton Karahi - Half</div>
+                        <div class="item-price">SAR 40</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Mutton Karahi - Half', 40, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Mutton Karahi - Full</div>
+                        <div class="item-price">SAR 75</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Mutton Karahi - Full', 75, this)">Add</button>
+                </div>
+            </div>
+
+            <div class="category">
+                <div class="category-title">Breads & Rice</div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Plain Naan</div>
+                        <div class="item-price">SAR 1</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Plain Naan', 1, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Garlic Naan</div>
+                        <div class="item-price">SAR 2</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Garlic Naan', 2, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Tandoori Roti</div>
+                        <div class="item-price">SAR 1</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Tandoori Roti', 1, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Plain Rice</div>
+                        <div class="item-price">SAR 5</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Plain Rice', 5, this)">Add</button>
+                </div>
+            </div>
+
+            <div class="category">
+                <div class="category-title">Sides & Raita</div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Mix Vegetable Raita</div>
+                        <div class="item-price">SAR 5</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Mix Vegetable Raita', 5, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Plain Raita</div>
+                        <div class="item-price">SAR 3</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Plain Raita', 3, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Green Salad</div>
+                        <div class="item-price">SAR 6</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Green Salad', 6, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Daal Makhni</div>
+                        <div class="item-price">SAR 10</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Daal Makhni', 10, this)">Add</button>
+                </div>
+            </div>
+
+            <div class="category">
+                <div class="category-title">Drinks & Sweets</div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Cold Drink - Can</div>
+                        <div class="item-price">SAR 3</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Cold Drink - Can', 3, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Cold Drink - 2.25 Ltr</div>
+                        <div class="item-price">SAR 9</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Cold Drink - 2.25 Ltr', 9, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Water Big - Small</div>
+                        <div class="item-price">SAR 2 / 1</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Water Big', 2, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Lassi Sweet</div>
+                        <div class="item-price">SAR 6</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Lassi Sweet', 6, this)">Add</button>
+                </div>
+                <div class="menu-item">
+                    <div class="item-info">
+                        <div class="item-name">Gulab Jamun - 4 pcs</div>
+                        <div class="item-price">SAR 5</div>
+                    </div>
+                    <button class="add-btn" onclick="addItem('Gulab Jamun - 4 pcs', 5, this)">Add</button>
+                </div>
+            </div>
+
+            <div style="height: 100px;"></div>
+
+            <div class="cart-summary" id="cartSummary">
+                <div class="cart-content">
+                    <div class="cart-info">
+                        <span class="cart-count" id="cartCount">0 items</span> — 
+                        <span id="cartTotal">Rs. 0</span>
+                    </div>
+                    <button class="place-order-btn" onclick="reviewOrder()">Review Order</button>
+                </div>
+            </div>
+
+            <div class="footer-note">
+                This is a prototype demo — data and orders are simulated for presentation purposes.
+            </div>
+        </div>
+
+        <!-- Order Review Page -->
+        <div id="review" class="page">
+            <header>
+                <h1>Review Order</h1>
+                <p class="subtitle">Table 12</p>
+            </header>
+
+            <div class="order-list" id="orderReview"></div>
+
+            <div class="button-group">
+                <button class="btn btn-secondary" onclick="showPage('menu')">Back to Menu</button>
+                <button class="btn btn-primary" onclick="placeOrder()">Confirm Order</button>
+            </div>
+
+            <div class="footer-note">
+                This is a prototype demo — data and orders are simulated for presentation purposes.
+            </div>
+        </div>
+
+        <!-- Order Status Page (Customer View) -->
+        <div id="status" class="page">
+            <header>
+                <h1>Order Status</h1>
+                <p class="subtitle">Table 12</p>
+            </header>
+
+            <div class="order-id">Order #<span id="orderNumber">1247</span></div>
+
+            <div class="status-tracker" id="statusTracker">
+                <div class="status-item active" data-status="received">
+                    <div class="status-dot"></div>
+                    <div class="status-text">Order Received</div>
+                    <div class="status-time" id="time-received"></div>
+                </div>
+                <div class="status-item" data-status="kitchen">
+                    <div class="status-dot"></div>
+                    <div class="status-text">In Kitchen</div>
+                    <div class="status-time" id="time-kitchen"></div>
+                </div>
+                <div class="status-item" data-status="ready">
+                    <div class="status-dot"></div>
+                    <div class="status-text">Ready</div>
+                    <div class="status-time" id="time-ready"></div>
+                </div>
+                <div class="status-item" data-status="served">
+                    <div class="status-dot"></div>
+                    <div class="status-text">Served</div>
+                    <div class="status-time" id="time-served"></div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-secondary" onclick="showPage('kitchen')">View Kitchen</button>
+                <button class="btn btn-secondary" onclick="showPage('waiter')">View Waiter</button>
+            </div>
+
+            <div class="footer-note">
+                This is a prototype demo — data and orders are simulated for presentation purposes.
+            </div>
+        </div>
+
+        <!-- Kitchen View -->
+        <div id="kitchen" class="page">
+            <div class="kitchen-header">
+                <h1 style="margin: 0;">Kitchen Display</h1>
+            </div>
+
+            <div class="kitchen-order">
+                <div class="order-header">
+                    <div class="order-number">Order #<span id="kitchenOrderNumber">1247</span></div>
+                    <div class="order-time">Table 12</div>
+                </div>
+                <div id="kitchenOrderItems"></div>
+                <div style="margin-top: 20px;">
+                    <button class="btn btn-primary" style="width: 100%;" onclick="updateKitchenStatus()">Mark as Ready</button>
+                </div>
+            </div>
+
+            <button class="btn btn-secondary" onclick="showPage('status')">Back to Status</button>
+
+            <div class="footer-note">
+                This is a prototype demo — data and orders are simulated for presentation purposes.
+            </div>
+        </div>
+
+        <!-- Waiter View -->
+        <div id="waiter" class="page">
+            <header>
+                <h1>Waiter Dashboard</h1>
+                <p class="subtitle">Active Orders</p>
+            </header>
+
+            <div class="kitchen-order">
+                <div class="order-header">
+                    <div class="order-number">Order #<span id="waiterOrderNumber">1247</span></div>
+                    <div class="order-time">Table 12</div>
+                </div>
+                <div id="waiterOrderItems"></div>
+                <div style="margin-top: 15px; padding: 12px; background: #f0f0f0; border-radius: 6px;">
+                    <strong>Status:</strong> <span id="waiterStatus">Ready for Service</span>
+                </div>
+                <div style="margin-top: 20px;">
+                    <button class="btn btn-primary" style="width: 100%;" onclick="markAsServed()">Mark as Served</button>
+                </div>
+            </div>
+
+            <button class="btn btn-secondary" onclick="showPage('status')">Back to Status</button>
+
+            <div class="footer-note">
+                This is a prototype demo — data and orders are simulated for presentation purposes.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let cart = [];
+        let currentStatus = 'received';
+        let orderNumber = Math.floor(1000 + Math.random() * 9000);
+
+        // Generate QR code pattern
+        function generateQRPattern() {
+            const qrGrid = document.getElementById('qrGrid');
+            const pattern = [
+                1,1,1,1,1,1,0,0,
+                1,0,0,0,0,1,0,1,
+                1,0,1,1,0,1,1,0,
+                1,0,1,1,0,1,0,1,
+                1,0,0,0,0,1,1,1,
+                1,1,1,1,1,1,0,0,
+                0,0,1,0,1,0,1,1,
+                1,1,0,1,0,1,0,1
+            ];
+
+            pattern.forEach((dot, index) => {
+                if (dot === 1) {
+                    const dotEl = document.createElement('div');
+                    dotEl.className = 'qr-dot';
+                    dotEl.style.animationDelay = `${index * 0.05}s`;
+                    qrGrid.appendChild(dotEl);
+                }
+            });
+        }
+
+        generateQRPattern();
+
+        function startScan() {
+            const overlay = document.getElementById('successOverlay');
+            overlay.classList.add('active');
+            
+            setTimeout(() => {
+                overlay.classList.remove('active');
+                showPage('menu');
+            }, 2000);
+        }
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+        }
+
+        function addItem(name, price, btn) {
+            const existingItem = cart.find(item => item.name === name);
+            if (existingItem) {
+                existingItem.quantity++;
+            } else {
+                cart.push({ name, price, quantity: 1 });
+            }
+            
+            btn.textContent = '✓ Added';
+            btn.classList.add('added');
+            
+            setTimeout(() => {
+                btn.textContent = 'Add';
+                btn.classList.remove('added');
+            }, 1000);
+            
+            updateCart();
+        }
+
+        function updateCart() {
+            const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+            
+            document.getElementById('cartCount').textContent = `${itemCount} item${itemCount !== 1 ? 's' : ''}`;
+            document.getElementById('cartTotal').textContent = `Rs. ${total}`;
+            
+            if (itemCount > 0) {
+                document.getElementById('cartSummary').classList.add('active');
+            } else {
+                document.getElementById('cartSummary').classList.remove('active');
+            }
+        }
+
+        function reviewOrder() {
+            if (cart.length === 0) return;
+            
+            const reviewDiv = document.getElementById('orderReview');
+            const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            
+            let html = '';
+            cart.forEach(item => {
+                html += `
+                    <div class="order-item">
+                        <span>${item.quantity}x ${item.name}</span>
+                        <span>Rs. ${item.price * item.quantity}</span>
+                    </div>
+                `;
+            });
+            html += `
+                <div class="order-total">
+                    <div class="order-item">
+                        <span>Total</span>
+                        <span>Rs. ${total}</span>
+                    </div>
+                </div>
+            `;
+            
+            reviewDiv.innerHTML = html;
+            showPage('review');
+        }
+
+        function placeOrder() {
+            document.getElementById('orderNumber').textContent = orderNumber;
+            document.getElementById('kitchenOrderNumber').textContent = orderNumber;
+            document.getElementById('waiterOrderNumber').textContent = orderNumber;
+            
+            // Populate kitchen and waiter views
+            let itemsHtml = '';
+            cart.forEach(item => {
+                itemsHtml += `<div class="order-item"><span>${item.quantity}x ${item.name}</span></div>`;
+            });
+            document.getElementById('kitchenOrderItems').innerHTML = itemsHtml;
+            document.getElementById('waiterOrderItems').innerHTML = itemsHtml;
+            
+            showPage('status');
+            
+            // Set initial time
+            document.getElementById('time-received').textContent = getCurrentTime();
+            
+            // Auto-progress through statuses
+            setTimeout(() => updateStatus('kitchen'), 3000);
+            setTimeout(() => updateStatus('ready'), 6000);
+        }
+
+        function updateStatus(status) {
+            currentStatus = status;
+            
+            const statuses = ['received', 'kitchen', 'ready', 'served'];
+            const currentIndex = statuses.indexOf(status);
+            
+            document.querySelectorAll('.status-item').forEach((item, index) => {
+                if (index < currentIndex) {
+                    item.classList.remove('active');
+                    item.classList.add('completed');
+                } else if (index === currentIndex) {
+                    item.classList.add('active');
+                    item.classList.remove('completed');
+                    document.getElementById(`time-${status}`).textContent = getCurrentTime();
+                } else {
+                    item.classList.remove('active', 'completed');
+                }
+            });
+
+            // Update waiter status text
+            const statusTexts = {
+                'received': 'Order Received',
+                'kitchen': 'Being Prepared',
+                'ready': 'Ready for Service',
+                'served': 'Served'
+            };
+            document.getElementById('waiterStatus').textContent = statusTexts[status];
+        }
+
+        function updateKitchenStatus() {
+            if (currentStatus === 'kitchen') {
+                updateStatus('ready');
+            }
+        }
+
+        function markAsServed() {
+            updateStatus('served');
+        }
+
+        function getCurrentTime() {
+            const now = new Date();
+            return now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        }
+    </script>
+</body>
+</html>
